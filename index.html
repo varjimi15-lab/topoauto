@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TopoAuto — Mock Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen p-6">
+  <div class="max-w-5xl mx-auto">
+    <header class="mb-6 flex items-center justify-between">
+      <h1 class="text-2xl font-bold">TopoAuto — Mock Dashboard</h1>
+      <div class="flex gap-3 items-center">
+        <div id="balanceLabel" class="text-sm text-gray-600">Balance: $1000.00</div>
+        <button onclick="resetBalance()" class="px-3 py-1 bg-white rounded shadow">Reset</button>
+        <button id="connectBtn" onclick="connectMock()" class="px-4 py-2 bg-blue-600 text-white rounded shadow">Connect Demo</button>
+      </div>
+    </header>
+
+    <main class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <section class="md:col-span-2 bg-white p-4 rounded shadow">
+        <h2 class="font-semibold mb-3">Strategy & Risk Settings</h2>
+        <div class="grid grid-cols-1 gap-3">
+          <label class="flex flex-col">
+            Strategy
+            <select id="strategy" class="mt-1 p-2 border rounded">
+              <option value="ma_crossover">MA Crossover (short/long)</option>
+              <option value="rsi_macd">RSI + MACD</option>
+              <option value="breakout">Breakout</option>
+            </select>
+          </label>
+
+          <label class="flex flex-col">
+            Asset / Timeframe
+            <div class="flex gap-2 mt-1">
+              <input id="asset" value="EURUSD" class="p-2 border rounded flex-1" />
+              <select id="timeframe" class="p-2 border rounded">
+                <option>1m</option>
+                <option>5m</option>
+                <option>15m</option>
+              </select>
+            </div>
+          </label>
+
+          <label class="flex items-center gap-3">
+            Stake (% of balance)
+            <input id="stake" type="number" value="1" class="p-2 border rounded w-24" />
+          </label>
+
+          <label class="flex items-center gap-3">
+            Max trades / day
+            <input id="maxTrades" type="number" value="20" class="p-2 border rounded w-24" />
+          </label>
+
+          <label class="flex items-center gap-3">
+            Use Martingale
+            <input id="useMartingale" type="checkbox" />
+            <span>Factor:</span>
+            <input id="martingaleFactor" type="number" value="2" class="p-1 border rounded w-20" />
+          </label>
+
+          <div class="flex gap-2 mt-2">
+            <button onclick="runBacktest()" class="px-4 py-2 bg-green-600 text-white rounded">Run Backtest</button>
+            <button onclick="exportConfig()" class="px-4 py-2 bg-indigo-600 text-white rounded">Export Config</button>
+            <button id="autoBtn" onclick="toggleAuto()" class="px-4 py-2 bg-blue-600 text-white rounded">Start Auto</button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="bg-white p-4 rounded shadow">
+        <h3 class="font-semibold mb-2">Quick Strategy Guide</h3>
+        <ul class="text-sm space-y-2">
+          <li><strong>MA Crossover:</strong> Short MA crosses above long MA → CALL.</li>
+          <li><strong>RSI + MACD:</strong> RSI oversold/overbought + MACD momentum confirmation.</li>
+          <li><strong>Breakout:</strong> Price breaks recent consolidation → trade breakout.</li>
+        </ul>
+
+        <div class="mt-4">
+          <h4 class="font-semibold">Logs</h4>
+          <div id="logBox" class="h-40 overflow-auto mt-2 text-xs bg-gray-100 p-2 rounded text-gray-800"></div>
+        </div>
+      </aside>
+    </main>
+
+    <section class="mt-6 bg-white p-4 rounded shadow">
+      <h2 class="font-semibold mb-3">Backtest Results</h2>
+      <div id="resultsBox" class="text-sm text-gray-600">No results yet — run a backtest.</div>
+    </section>
+  </div>
+
+  <script>
+    let balance = 1000;
+    let connected = false;
+    let running = false;
+
+    function log(msg) {
+      const box = document.getElementById('logBox');
+      const div = document.createElement('div');
+      div.textContent = msg;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function updateBalance() {
+      document.getElementById('balanceLabel').textContent = `Balance: $${balance.toFixed(2)}`;
+    }
+
+    function resetBalance() {
+      balance = 1000;
+      updateBalance();
+    }
+
+    function connectMock() {
+      connected = true;
+      document.getElementById('connectBtn').textContent = 'Disconnect';
+      document.getElementById('connectBtn').onclick = disconnectMock;
+      log('Connected (mock) — demo mode.');
+    }
+
+    function disconnectMock() {
+      connected = false;
+      running = false;
+      document.getElementById('connectBtn').textContent = 'Connect Demo';
+      document.getElementById('connectBtn').onclick = connectMock;
+      document.getElementById('autoBtn').textContent = 'Start Auto';
+      log('Disconnected.');
+    }
+
+    function toggleAuto() {
+      if (!connected) { log('Please connect first.'); return; }
+      running = !running;
+      document.getElementById('autoBtn').textContent = running ? 'Stop Auto' : 'Start Auto';
+      log(running ? 'Auto-trading started (mock).' : 'Auto-trading stopped.');
+    }
+
+    function runBacktest() {
+      const stake = Number(document.getElementById('stake').value);
+      const maxTrades = Number(document.getElementById('maxTrades').value);
+      const useMartingale = document.getElementById('useMartingale').checked;
+      const martingaleFactor = Number(document.getElementById('martingaleFactor').value);
+
+      let curBalance = balance;
+      let trades = 0;
+      for (let i=0; i<maxTrades; i++) {
+        const stakeAmt = (stake/100) * curBalance;
+        const win = Math.random() < 0.55;
+        if (win) {
+          curBalance += stakeAmt * 0.8;
+        } else {
+          curBalance -= stakeAmt;
+          if (useMartingale) {
+            const mStake = stakeAmt * martingaleFactor;
+            const mWin = Math.random() < 0.45;
+            curBalance += mWin ? mStake*0.8 : -mStake;
+          }
+        }
+        trades++;
+      }
+      balance = curBalance;
+      updateBalance();
+      document.getElementById('resultsBox').innerHTML = `Final balance: <strong>$${curBalance.toFixed(2)}</strong> — Trades: <strong>${trades}</strong>`;
+      log(`Backtest done — Final balance: ${curBalance.toFixed(2)}, Trades: ${trades}`);
+    }
+
+    function exportConfig() {
+      const cfg = {
+        strategy: document.getElementById('strategy').value,
+        stake: Number(document.getElementById('stake').value),
+        maxTrades: Number(document.getElementById('maxTrades').value),
+        useMartingale: document.getElementById('useMartingale').checked,
+        martingaleFactor: Number(document.getElementById('martingaleFactor').value),
+        timeframe: document.getElementById('timeframe').value,
+        asset: document.getElementById('asset').value
+      };
+      const blob = new Blob([JSON.stringify(cfg, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'topo-config.json';
+      a.click();
+      log('Config exported.');
+    }
+  </script>
+</body>
+</html>
